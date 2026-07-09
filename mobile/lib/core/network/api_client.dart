@@ -1,5 +1,3 @@
-dart
-
 import 'package:dio/dio.dart';
 
 class ApiException implements Exception {
@@ -32,7 +30,7 @@ class ApiClient {
       return handler.next(options);
     }));
   }
-k  Future<T> get<T>(String path, {Map<String, dynamic>? queryParameters, bool skipAuth = false}) =>
+  Future<T> get<T>(String path, {Map<String, dynamic>? queryParameters, bool skipAuth = false}) =>
       _request<T>(() => _dio.get(path, queryParameters: queryParameters, options: Options(extra: {'skipAuth': skipAuth})));
 
   Future<T> post<T>(String path, {Object? data, bool skipAuth = false}) =>
