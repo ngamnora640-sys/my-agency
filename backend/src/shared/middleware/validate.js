@@ -1,29 +1,22 @@
 const { AppError } = require('./errorHandler');
 
-function validate(schema, source = 'body') {
+/**
+ * Runs a module's Zod schema against req[property] (default: body).
+ * On failure, raises a VALIDATION_ERROR AppError (422) with a joined message —
+ * matches the VALIDATION_ERROR entry in api-contracts.md's error code table.
+ *
+ * Usage: router.post('/login', validate(authValidation.login), authController.login)
+ */
+function validate(schema, property = 'body') {
   return (req, res, next) => {
-    const target = source === 'all'
-      ? { body: req.body, params: req.params, query: req.query }
-      : req[source];
-
-    const result = schema.safeParse(target);
+    const result = schema.safeParse(req[property]);
 
     if (!result.success) {
-      const details = result.error.issues.map((issue) => ({
-        path: issue.path.join('.'),
-        message: issue.message,
-      }));
-      return next(new AppError('VALIDATION_ERROR', 'One or more fields are invalid.', 422, { fields: details }));
+      const message = result.error.issues.map((issue) => issue.message).join('; ');
+      return next(new AppError('VALIDATION_ERROR', message, 422));
     }
 
-    if (source === 'all') {
-      req.body = result.data.body;
-      req.params = result.data.params;
-      req.query = result.data.query;
-    } else {
-      req[source] = result.data;
-    }
-
+    req[property] = result.data;
     return next();
   };
 }
