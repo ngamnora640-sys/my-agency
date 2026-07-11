@@ -1,4 +1,4 @@
-javascriptconst authService = require('./auth.service');
+const authService = require('./auth.service');
 const { sendSuccess } = require('../../shared/utils/response');
 const { AppError } = require('../../shared/middleware/errorHandler');
 const { REFRESH_TOKEN_TTL_DAYS } = require('../../config/constants');
