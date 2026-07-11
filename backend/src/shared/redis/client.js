@@ -1,36 +1,23 @@
 const { createClient } = require('redis');
 const logger = require('../utils/logger');
 
-const client = createClient({ url: process.env.REDIS_URL || 'redis://localhost:6379' });
+const client = createClient({
+  url: process.env.REDIS_URL,
+});
 
 client.on('error', (err) => {
-  logger.error({ message: 'Redis client error', error: err.message });
+  logger.error({ message: 'Unexpected Redis client error', error: err.message });
 });
 
-client.on('connect', () => {
-  logger.info({ message: 'Redis client connected' });
-});
+let connectingPromise = null;
 
-async function connect() {
-  if (!client.isOpen) await client.connect();
+async function ensureConnected() {
+  if (client.isOpen) return client;
+  if (!connectingPromise) {
+    connectingPromise = client.connect();
+  }
+  await connectingPromise;
   return client;
 }
 
-async function acquireLock(key, value, ttlSeconds) {
-  const result = await client.set(key, value, { NX: true, EX: ttlSeconds });
-  return result === 'OK';
-}
-
-async function releaseLock(key, value) {
-  const script = `
-    if redis.call("GET", KEYS[1]) == ARGV[1] then
-      return redis.call("DEL", KEYS[1])
-    else
-      return 0
-    end
-  `;
-  const result = await client.eval(script, { keys: [key], arguments: [value] });
-  return result === 1;
-}
-
-module.exports = { client, connect, acquireLock, releaseLock };
+module.exports = { client, ensureConnected };

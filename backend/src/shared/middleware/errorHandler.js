@@ -22,7 +22,6 @@ function errorHandler(err, req, res, next) {
   }
 
   logger.error({ requestId, route: req.originalUrl, message: err.message, stack: err.stack });
-
   return sendError(res, UNKNOWN_ERROR_CODE, 'Something went wrong on our end. Please try again.', 500);
 }
 
