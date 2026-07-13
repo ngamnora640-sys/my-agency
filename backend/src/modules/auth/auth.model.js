@@ -25,6 +25,18 @@ async function insertUser({ phone, passwordHash, fullName, role }) {
   return rows[0];
 }
 
+// Staff/superadmin accounts are provisioned pre-verified (no OTP step) — see
+// api-contracts.md's Auth section and workflows.md §7 (agency onboarding).
+async function insertStaffUser({ phone, passwordHash, fullName, role, agencyId }) {
+  const { rows } = await query(
+    `INSERT INTO users (phone, password_hash, full_name, role, agency_id, phone_verified)
+     VALUES ($1, $2, $3, $4, $5, TRUE)
+     RETURNING id, phone, full_name, role, agency_id, phone_verified, created_at`,
+    [phone, passwordHash, fullName, role, agencyId]
+  );
+  return rows[0];
+}
+
 async function markPhoneVerified(userId) {
   await query('UPDATE users SET phone_verified = TRUE, updated_at = now() WHERE id = $1', [userId]);
 }
@@ -74,6 +86,7 @@ module.exports = {
   findUserByPhone,
   findUserById,
   insertUser,
+  insertStaffUser,
   markPhoneVerified,
   updatePasswordHash,
   insertRefreshToken,

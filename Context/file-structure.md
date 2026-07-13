@@ -26,7 +26,7 @@ backend/
         agencies.service.js
         agencies.model.js
         agencies.validation.js
-      trips/                      # routes, buses, schedules, seat maps
+      trips/                      # routes, schedules, seat maps (buses live in agencies/ — see architecture.md)
         trips.routes.js
         trips.controller.js
         trips.service.js

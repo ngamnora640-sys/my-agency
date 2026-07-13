@@ -58,6 +58,21 @@ async function register({ phone, password, fullName }) {
   };
 }
 
+// Called by agencies.service.js (never directly from agencies.model.js — see
+// architecture.md's module-boundary rule) when a superadmin provisions a staff
+// account. Pre-verified, no OTP step, per api-contracts.md's Auth section.
+async function createStaffAccount({ phone, password, fullName, role, agencyId }) {
+  const existing = await authModel.findUserByPhone(phone);
+  if (existing) {
+    throw new AppError('PHONE_ALREADY_REGISTERED', 'This phone number is already registered', 409);
+  }
+
+  const passwordHash = await hashPassword(password);
+  const user = await authModel.insertStaffUser({ phone, passwordHash, fullName, role, agencyId });
+
+  return toPublicUser(user);
+}
+
 // --- POST /auth/resend-otp ---
 async function resendOtp(phone) {
   const user = await authModel.findUserByPhone(phone);
@@ -190,6 +205,7 @@ async function resetPassword({ phone, code, newPassword }) {
 
 module.exports = {
   register,
+  createStaffAccount,
   resendOtp,
   verifyOtpAndLogin,
   login,

@@ -212,6 +212,53 @@ describe('auth.service.refresh', () => {
   });
 });
 
+describe('auth.service.createStaffAccount', () => {
+  it('creates a pre-verified staff account tied to the given agency (happy path)', async () => {
+    authModel.findUserByPhone.mockResolvedValue(null);
+    hashPassword.mockResolvedValue('hashed-password');
+    authModel.insertStaffUser.mockResolvedValue({
+      id: 'user-2',
+      phone: '+237670000001',
+      full_name: 'Staff Member',
+      role: 'agency_staff',
+      agency_id: 'agency-1',
+    });
+
+    const result = await authService.createStaffAccount({
+      phone: '+237670000001',
+      password: 'password123',
+      fullName: 'Staff Member',
+      role: 'agency_staff',
+      agencyId: 'agency-1',
+    });
+
+    expect(authModel.insertStaffUser).toHaveBeenCalledWith({
+      phone: '+237670000001',
+      passwordHash: 'hashed-password',
+      fullName: 'Staff Member',
+      role: 'agency_staff',
+      agencyId: 'agency-1',
+    });
+    expect(result.agencyId).toBe('agency-1');
+  });
+
+  it('throws PHONE_ALREADY_REGISTERED when the phone is already taken (failure path)', async () => {
+    authModel.findUserByPhone.mockResolvedValue(makeUser());
+
+    await expect(
+      authService.createStaffAccount({
+        phone: '+237670000000',
+        password: 'password123',
+        fullName: 'Staff Member',
+        role: 'agency_staff',
+        agencyId: 'agency-1',
+      })
+    ).rejects.toMatchObject({ code: 'PHONE_ALREADY_REGISTERED', statusCode: 409 });
+
+    expect(authModel.insertStaffUser).not.toHaveBeenCalled();
+  });
+});
+
 describe('auth.service.resetPassword', () => {
   it('updates the password and revokes all sessions on a valid code (happy path)', async () => {
     const user = makeUser();

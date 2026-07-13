@@ -124,6 +124,83 @@ middleware, keyed by `phone` + IP.
 
 ---
 
+## Agencies (`modules/agencies`)
+
+Per `architecture.md`'s module table, `agencies` owns agency profile, buses, and
+staff assignment. (Note: `file-structure.md`'s original comment on the `trips/`
+folder listed buses there too — that was an inconsistency in the docs, corrected in
+favor of `architecture.md`'s module table, which is the more deliberate design
+source for module boundaries.)
+
+All endpoints below require authentication. Ownership rule throughout: an
+`agency_staff` caller may only read/write rows where `agency_id` matches their own
+JWT claim — never a client-supplied `agencyId` (`code-standards.md`). A
+`superadmin` may act across all agencies.
+
+### POST /agencies
+`superadmin` only — onboards a new agency (`workflows.md` §7).
+
+Request: `{ "name": "string", "contactPhone": "+237...", "contactEmail": "string|null" }`
+Success (`201`): `{ "success": true, "data": { "agency": { "id": "uuid", "name": "string", "slug": "string", "status": "pending" } }, "error": null, "meta": {} }`
+`slug` is derived server-side from `name` (not client-supplied).
+
+Error codes: `FORBIDDEN` (403, non-superadmin caller), `VALIDATION_ERROR` (422).
+
+### GET /agencies
+`superadmin`: lists all agencies, paginated. `agency_staff`/`passenger`: not permitted
+(this is an admin listing endpoint, not the public agency directory — passengers see
+agency name/logo only as part of `GET /trips/search` results per the existing Trips
+contract, not through this endpoint).
+
+Error codes: `FORBIDDEN` (403).
+
+### PATCH /agencies/:agencyId/status
+`superadmin` only — sets `status` to `active`, `suspended`, or `pending`
+(`workflows.md` §7: manual business decision, no automatic validation).
+
+Request: `{ "status": "active|suspended|pending" }`
+Success: `{ "success": true, "data": { "agency": { "id": "uuid", "status": "active" } }, "error": null, "meta": {} }`
+
+Error codes: `FORBIDDEN` (403), `AGENCY_NOT_FOUND` (404), `VALIDATION_ERROR` (422).
+
+### POST /agencies/:agencyId/staff
+`superadmin` only — provisions an `agency_staff` account directly, pre-verified, no
+OTP (per `api-contracts.md`'s Auth section: staff accounts are never self-registered).
+
+Request: `{ "phone": "+237...", "password": "string, min 8", "fullName": "string" }`
+Success (`201`): `{ "success": true, "data": { "staff": { "id": "uuid", "phone": "string", "fullName": "string", "role": "agency_staff", "agencyId": "uuid" } }, "error": null, "meta": {} }`
+
+Error codes: `FORBIDDEN` (403), `AGENCY_NOT_FOUND` (404), `PHONE_ALREADY_REGISTERED` (409), `VALIDATION_ERROR` (422).
+
+### GET /agencies/:agencyId/staff
+`superadmin`, or `agency_staff` scoped to their own `agencyId` (path param must match
+their JWT claim or `FORBIDDEN`).
+
+Error codes: `FORBIDDEN` (403), `AGENCY_NOT_FOUND` (404).
+
+### POST /agencies/:agencyId/buses
+`agency_staff` (own agency only) or `superadmin`.
+
+Request: `{ "plateNumber": "string", "model": "string|null", "totalSeats": 30, "seatLayout": { } }`
+`seatLayout` shape is the seat-map definition consumed by the `SeatMap` component
+(`ui-context.md`) — exact schema TBD when the seat-map UI is built; treated as opaque
+JSON for now, validated only as "is an object."
+
+Success (`201`): `{ "success": true, "data": { "bus": { "id": "uuid", "plateNumber": "string", "totalSeats": 30 } }, "error": null, "meta": {} }`
+
+Error codes: `FORBIDDEN` (403 — wrong agency), `AGENCY_NOT_FOUND` (404), `VALIDATION_ERROR` (422).
+
+### GET /agencies/:agencyId/buses
+Same access rule as staff listing above. Paginated.
+
+### PATCH /agencies/:agencyId/buses/:busId
+`agency_staff` (own agency) or `superadmin`. Partial update — same body shape as
+create, all fields optional.
+
+Error codes: `FORBIDDEN` (403), `BUS_NOT_FOUND` (404), `VALIDATION_ERROR` (422).
+
+---
+
 ## Trips (`modules/trips`) — search surface only, MVP scope
 
 ### GET /trips/search
@@ -255,6 +332,8 @@ signature is valid, even if the reference was already processed.
 | ACCOUNT_DISABLED | 403 | `users.is_active = false` |
 | PHONE_NOT_VERIFIED | 403 | OTP verification not yet completed |
 | USER_NOT_FOUND | 404 | |
+| AGENCY_NOT_FOUND | 404 | |
+| BUS_NOT_FOUND | 404 | |
 | TRIP_NOT_FOUND | 404 | |
 | BOOKING_NOT_FOUND | 404 | |
 | PHONE_ALREADY_REGISTERED | 409 | |
